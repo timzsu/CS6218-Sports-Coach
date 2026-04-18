@@ -1,0 +1,58 @@
+[
+  {
+    "name": "P1 Deuce 1st Serve Quality",
+    "bucket": "player1_serve_deuce",
+    "increase_key": "ServeT_in",
+    "decrease_key": "Serve_err",
+    "advice": "Improve first-serve consistency/placement on deuce side (reduce serve errors, add effective T serves)."
+  },
+  {
+    "name": "P1 Ad 1st Serve Quality",
+    "bucket": "player1_serve_ad",
+    "increase_key": "ServeWide_in",
+    "decrease_key": "Serve_err",
+    "advice": "On ad side, shift from errors to high-quality first serves (wide/T patterns)."
+  },
+  {
+    "name": "P1 Deuce 2nd Serve Quality",
+    "bucket": "player1_serve_deuce_2nd",
+    "increase_key": "ServeBody_in",
+    "decrease_key": "Serve_err",
+    "advice": "On deuce-side second serves, reduce double-fault risk and increase safe in-play serves."
+  },
+  {
+    "name": "P1 Deuce Rally Shot Quality",
+    "bucket": "player1_stroke_deuce",
+    "increase_key_selector": "first_non_error",
+    "decrease_key": "Error",
+    "advice": "In deuce-side rallies, convert errors into one reliable attacking pattern."
+  },
+  {
+    "name": "P1 Mid Rally Shot Quality",
+    "bucket": "player1_stroke_mid",
+    "increase_key_selector": "first_non_error",
+    "decrease_key": "Error",
+    "advice": "From middle-court exchanges, convert neutral-ball mistakes into one repeatable high-margin direction."
+  },
+  {
+    "name": "P1 Ad Rally Shot Quality",
+    "bucket": "player1_stroke_ad",
+    "increase_key_selector": "first_non_error",
+    "decrease_key": "Error",
+    "advice": "On ad-side rallies, lower unforced errors and use a consistent pressure pattern."
+  },
+  {
+    "name": "P1 Deuce FH Return Quality",
+    "bucket": "player1_return_forehand_deuce",
+    "increase_key_selector": "first_non_error",
+    "decrease_key_selector": "error_key",
+    "advice": "On forehand returns from deuce side, reduce return errors and target a high-value direction."
+  },
+  {
+    "name": "P1 Deuce BH Return Quality",
+    "bucket": "player1_return_backhand_deuce",
+    "increase_key_selector": "first_non_error",
+    "decrease_key_selector": "error_key",
+    "advice": "On backhand returns from deuce side, prioritize depth and error reduction to improve first-ball control."
+  }
+]

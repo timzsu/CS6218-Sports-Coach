@@ -1,0 +1,977 @@
+%%BEGIN:RL
+// {{MATCH_NAME}}
+//       *****
+// 	    Player1: Right Handed, {{PLAYER1_NAME}}
+// de_ct  mid  ad_ct
+// -----+-----+-----
+// |    |     |    |
+// | 1  |  2  | 3  |
+// |    |     |    |
+// |===============|
+// |    |     |    |
+// | 4  |  5  | 6  |
+// |    |     |    |
+// -----+-----+-----
+// ad_ct  mid  de_ct
+// 	    Player2: Left Handed, {{PLAYER2_NAME}}
+//       *****
+
+enum{f_ad_ct, f_de_ct, n_ad_ct, n_de_ct}; //serve position: ad court or deuce court
+enum{player1, player2, na};
+#define end_score {{END_SCORE}};
+
+var turn = na; //serve turn;
+var fscore = 0;
+var nscore = 0;
+var won = na;
+var ball = 9;
+
+TieBreakGame = WhoServe1st; (Player1Serve [] Player2Serve);
+
+WhoServe1st = []i:{f_de_ct,n_de_ct}@ TossCoin{turn = i} -> Skip;
+Player1Serve = [won == na && turn == f_de_ct ]FedReady_DeCt -> De_Ply1Serve [] [won == na && turn == f_ad_ct] FedReady_AdCt -> Ad_Ply1Serve;
+
+De_Ply1Serve = pcase {
+			{{P1_SERVE_DE__ServeT_in}}: ServeT_in{ball= 5} -> Ply2_ForeHandR
+			{{P1_SERVE_DE__ServeWide_in}}: ServeWide_in{ball =6} -> Ply2_BackHandR
+			{{P1_SERVE_DE__ServeBody_in}}: ServeBody_in{ball=6} -> (Ply2_BackHandR [] Ply2_ForeHandR)
+			{{P1_SERVE_DE__Serve_err}}: Serve_err{ball=9} -> De_Ply1Serve_2nd};
+
+De_Ply1Serve_2nd = pcase {                 //1st serve is out
+			{{P1_SERVE_DE2__ServeT_in}}: ServeT_in{ball= 5} -> Ply2_ForeHandR
+			{{P1_SERVE_DE2__ServeWide_in}}: ServeWide_in{ball =6} -> Ply2_BackHandR
+			{{P1_SERVE_DE2__ServeBody_in}}: ServeBody_in{ball=6} -> (Ply2_BackHandR [] Ply2_ForeHandR)
+			{{P1_SERVE_DE2__Serve_err}}: Serve_err{ball=9} -> Fdoublefault{nscore++; if (nscore == end_score) {won = player2}
+      		                                                        else { turn = (turn+1)%4} }-> NextPt
+     		 };
+
+Ad_Ply1Serve = pcase {
+			{{P1_SERVE_AD__ServeT_in}}: ServeT_in{ball= 5} -> Ply2_BackHandR
+			{{P1_SERVE_AD__ServeWide_in}}: ServeWide_in{ball =4} -> Ply2_ForeHandR
+			{{P1_SERVE_AD__ServeBody_in}}: ServeBody_in{ball=4} -> (Ply2_BackHandR [] Ply2_ForeHandR)
+			{{P1_SERVE_AD__Serve_err}}: Serve_err{ball=9} -> Ad_Ply1Serve_2nd};
+
+Ad_Ply1Serve_2nd = pcase {                 //1st serve is out
+			{{P1_SERVE_AD2__ServeT_in}}: ServeT_in{ball= 5} -> Ply2_BackHandR
+			{{P1_SERVE_AD2__ServeWide_in}}: ServeWide_in{ball =4} -> Ply2_ForeHandR
+			{{P1_SERVE_AD2__ServeBody_in}}: ServeBody_in{ball=4} -> (Ply2_BackHandR [] Ply2_ForeHandR)
+			{{P1_SERVE_AD2__Serve_err}}: Serve_err{ball=9} -> Fdoublefault{nscore++; if (nscore == end_score) {won = player2}
+      		                                                        else { turn = (turn+1)%4} }-> NextPt
+     		 };
+
+NextPt = Player1Serve [] Player2Serve [] ([won != na] GameOver -> Skip);
+
+// deuce stroke is when player2 hit position is 6
+Ply2_de_stroke = pcase { // if already
+			{{P2_STROKE_DE__BH_Crosscourt}}: BH_Crosscourt { ball = 1;} -> Ply1_de_stroke
+			{{P2_STROKE_DE__BH_Downline}}: BH_Downline { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_DE__BH_DownMid}}: BH_DownMid { ball = 2} -> Ply1_mid_stroke
+			{{P2_STROKE_DE__FH_InsideIn}}: FH_InsideIn {ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_DE__FH_InsideOut}}: FH_InsideOut { ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_DE__FH_DownMid}}: FH_DownMid { ball = 2} -> Ply1_mid_stroke
+			{{P2_STROKE_DE__Error}}: Error { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+// mid stroke is when player2 hit position is 5
+Ply2_mid_stroke = noMove -> pcase{
+			{{P2_STROKE_MID__FH_InsideOut}}: FH_InsideOut{ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_MID__FH_Crosscourt}}: FH_Crosscourt { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_MID__FH_DownMid}}: FH_DownMid { ball = 2 } -> Ply1_mid_stroke
+			{{P2_STROKE_MID__BH_InsideOut}}: BH_InsideOut { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_MID__BH_DownMid}}: BH_DownMid { ball = 2} -> Ply1_mid_stroke
+			{{P2_STROKE_MID__BH_Crosscourt}}: BH_Crosscourt { ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_MID__Error}}: Error { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+
+// ad stroke is when player 2 hit position is 4
+Ply2_ad_stroke = pcase{
+			{{P2_STROKE_AD__FH_Crosscourt}}: FH_Crosscourt { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_AD__FH_Downline}}: FH_Downline { ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_AD__FH_DownMid}}: FH_DownMid { ball = 2 } -> Ply1_mid_stroke
+			{{P2_STROKE_AD__BH_InsideOut}}: BH_InsideOut { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_AD__BH_InsideIn}}: BH_InsideIn { ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_AD__BH_DownMid}}: BH_DownMid { ball = 2} -> Ply1_mid_stroke
+			{{P2_STROKE_AD__Error}}: Error { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+
+Player2Serve = [won == na && turn == n_de_ct]NadReady_DeCt -> De_Ply2Serve [] [ won == na && turn == n_ad_ct] NadReady_AdCt -> Ad_Ply2Serve;
+
+De_Ply2Serve = pcase {
+			{{P2_SERVE_DE__ServeT_in}} : ServeT_in{ball= 2} -> Ply1_BackHandR
+			{{P2_SERVE_DE__ServeWide_in}} : ServeWide_in{ball =1} -> Ply1_ForeHandR
+			{{P2_SERVE_DE__ServeBody_in}}: ServeBody_in{ball=1} -> (Ply1_ForeHandR [] Ply1_BackHandR)
+			{{P2_SERVE_DE__Serve_err}}: Serve_err{ball=9} -> De_Ply2Serve_2nd};
+
+De_Ply2Serve_2nd = pcase {                 //1st serve is out
+			{{P2_SERVE_DE2__ServeT_in}} : ServeT_in{ball= 2} -> Ply1_BackHandR
+			{{P2_SERVE_DE2__ServeWide_in}} : ServeWide_in{ball =1} -> Ply1_ForeHandR
+			{{P2_SERVE_DE2__ServeBody_in}}: ServeBody_in{ball=1} -> (Ply1_ForeHandR [] Ply1_BackHandR)
+			{{P2_SERVE_DE2__Serve_err}} : Serve_err{ball=9} -> Ndoublefault{fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+     		 };
+
+Ad_Ply2Serve = pcase {
+			{{P2_SERVE_AD__ServeT_in}}: ServeT_in{ball= 2} -> Ply1_ForeHandR
+			{{P2_SERVE_AD__ServeWide_in}} : ServeWide_in{ball =3} -> Ply1_BackHandR
+			{{P2_SERVE_AD__ServeBody_in}}: ServeBody_in{ball=3} -> (Ply1_ForeHandR [] Ply1_BackHandR)
+			{{P2_SERVE_AD__Serve_err}}: Serve_err{ball=9} -> Ad_Ply2Serve_2nd};
+
+Ad_Ply2Serve_2nd = pcase {                 //1st serve is out
+			{{P2_SERVE_AD2__ServeT_in}}: ServeT_in{ball= 2} -> Ply1_ForeHandR
+			{{P2_SERVE_AD2__ServeWide_in}} : ServeWide_in{ball =3} -> Ply1_BackHandR
+			{{P2_SERVE_AD2__ServeBody_in}}: ServeBody_in{ball=3} -> (Ply1_ForeHandR [] Ply1_BackHandR)
+			{{P2_SERVE_AD2__Serve_err}}: Serve_err{ball=9} -> Ndoublefault{fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+     		 };
+
+// deuce stroke is when player1 hit position is 1
+Ply1_de_stroke = pcase{
+			{{P1_STROKE_DE__FH_Crosscourt}}: FH_Crosscourt { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_DE__FH_Downline}}: FH_Downline { ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_DE__FH_DownMid}}: FH_DownMid { ball = 5} -> Ply2_mid_stroke
+			{{P1_STROKE_DE__BH_InsideIn}}: BH_InsideIn {ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_DE__BH_InsideOut}}: BH_InsideOut { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_DE__BH_DownMid}}: BH_DownMid { ball = 5} -> Ply2_mid_stroke
+			{{P1_STROKE_DE__Error}}: Error { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+// mid stroke is when player1 hit position is 2
+Ply1_mid_stroke = pcase{
+			{{P1_STROKE_MID__FH_InsideOut}}: FH_InsideOut{ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_MID__FH_Crosscourt}}: FH_Crosscourt { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_MID__FH_DownMid}}: FH_DownMid { ball = 5 } -> Ply2_mid_stroke
+			{{P1_STROKE_MID__BH_InsideOut}}: BH_InsideOut { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_MID__BH_DownMid}}: BH_DownMid { ball = 5} -> Ply2_mid_stroke
+			{{P1_STROKE_MID__BH_Crosscourt}}: BH_Crosscourt { ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_MID__Error}}: Error { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+// ad stroke is when player1 hit position is 3
+Ply1_ad_stroke = pcase{
+			{{P1_STROKE_AD__BH_Crosscourt}}: BH_Crosscourt { ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_AD__BH_Downline}}: BH_Downline { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_AD__BH_DownMid}}: BH_DownMid { ball = 5 } -> Ply2_mid_stroke
+			{{P1_STROKE_AD__FH_InsideOut}}: FH_InsideOut { ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_AD__FH_InsideIn}}: FH_InsideIn { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_AD__FH_DownMid}}: FH_DownMid { ball = 5} -> Ply2_mid_stroke
+			{{P1_STROKE_AD__Error}}: Error { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+Ply2_BackHandR = ifa (turn == f_de_ct) {    // Player2 backhand return to Player1 serve from the deuce court side
+		  pcase {
+			{{P2_RET_BH_DE__BH_CrossCourt_DE}}: BH_CrossCourt_DE {ball = 1} -> Ply1_de_stroke
+			{{P2_RET_BH_DE__BH_DownLine}}: BH_DownLine { ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_BH_DE__BH_DownMid_DE}}: BH_DownMid_DE { ball = 2} -> Ply1_mid_stroke
+			{{P2_RET_BH_DE__BH_Error_DE}}: BH_Error_DE { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }}
+      		 else {
+      		pcase {
+			{{P2_RET_BH_AD__BH_InsideIn}}: BH_InsideIn {ball = 1} -> Ply1_de_stroke
+			{{P2_RET_BH_AD__BH_CrossCourt_AD}}: BH_CrossCourt_AD {ball = 1} -> Ply1_de_stroke
+			{{P2_RET_BH_AD__BH_InsideOut}}: BH_InsideOut { ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_BH_AD__BH_DownMid_AD}}: BH_DownMid_AD { ball = 2} -> Ply1_mid_stroke
+			{{P2_RET_BH_AD__BH_Error_AD}}: BH_Error_AD { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }};
+
+Ply2_ForeHandR = ifa (turn == f_de_ct) {    // Player2 forehand return to Player1 serve from the deuce court side
+			pcase {
+			{{P2_RET_FH_DE__FH_InsideOut}}: FH_InsideOut { ball = 1} -> Ply1_de_stroke
+			{{P2_RET_FH_DE__FH_CrossCourt_DE}}: FH_CrossCourt_DE { ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_FH_DE__FH_InsideIn}}: FH_InsideIn {ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_FH_DE__FH_DownMid_DE}}: FH_DownMid_DE { ball = 2} -> Ply1_mid_stroke
+			{{P2_RET_FH_DE__FH_Error_DE}}: FH_Error_DE { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }}
+      		 else {
+      		pcase {
+			{{P2_RET_FH_AD__FH_CrossCourt_AD}}: FH_CrossCourt_AD { ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_FH_AD__FH_DownLine}}: FH_DownLine { ball = 1} -> Ply1_de_stroke
+			{{P2_RET_FH_AD__FH_DownMid_AD}}: FH_DownMid_AD { ball = 2} -> Ply1_mid_stroke
+			{{P2_RET_FH_AD__FH_Error_AD}}: FH_Error_AD { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }};
+
+Ply1_BackHandR = ifa (turn == n_de_ct) {    // Player2 backhand return to Player1 serve from the deuce court side
+		 pcase {
+			{{P1_RET_BH_DE__BH_CrossCourt_DE}}: BH_CrossCourt_DE {ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_BH_DE__BH_InsideIn}}: BH_InsideIn {ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_BH_DE__BH_InsideOut}}: BH_InsideOut { ball = 6} -> Ply2_de_stroke
+			{{P1_RET_BH_DE__BH_DownMid_DE}}: BH_DownMid_DE { ball = 5} -> Ply2_mid_stroke
+			{{P1_RET_BH_DE__BH_Error_DE}}: BH_Error_DE { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }}
+      		 else {
+      		pcase {
+			{{P1_RET_BH_AD__BH_CrossCourt_AD}}: BH_CrossCourt_AD { ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_BH_AD__BH_DownLine}}: BH_DownLine { ball = 6} -> Ply2_de_stroke
+			{{P1_RET_BH_AD__BH_DownMid_AD}}: BH_DownMid_AD { ball = 5 } -> Ply2_mid_stroke
+			{{P1_RET_BH_AD__BH_Error_AD}}: BH_Error_AD{ball=9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }};
+
+Ply1_ForeHandR = ifa (turn == n_de_ct) {    // Player2 forehand return to Player1 serve from the deuce court side
+		 pcase {
+			{{P1_RET_FH_DE__FH_CrossCourt_DE}}: FH_CrossCourt_DE { ball = 6;} -> Ply2_de_stroke
+			{{P1_RET_FH_DE__FH_DownLine}}: FH_DownLine { ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_FH_DE__FH_DownMid_DE}}: FH_DownMid_DE { ball = 5} -> Ply2_mid_stroke
+			{{P1_RET_FH_DE__FH_Error_DE}}: FH_Error_DE { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }}
+      		 else {
+      		pcase {
+			{{P1_RET_FH_AD__FH_InsideOut}}: FH_InsideOut { ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_FH_AD__FH_CrossCourt_AD}}: FH_CrossCourt_AD {ball = 6} -> Ply2_de_stroke
+			{{P1_RET_FH_AD__FH_InsideIn}}: FH_InsideIn { ball = 6} -> Ply2_de_stroke
+			{{P1_RET_FH_AD__FH_DownMid_AD}}: FH_DownMid_AD { ball = 5} -> Ply2_mid_stroke
+			{{P1_RET_FH_AD__FH_Error_AD}}: FH_Error_AD { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }};
+
+
+#define player1Win won == player1;
+#assert TieBreakGame reaches player1Win with prob;
+
+%%END:RL
+%%BEGIN:LL
+// {{MATCH_NAME}}
+//       *****
+// 	    Player1: Left Handed, {{PLAYER1_NAME}}
+// de_ct  mid  ad_ct
+// -----+-----+-----
+// |    |     |    |
+// | 1  |  2  | 3  |
+// |    |     |    |
+// |===============|
+// |    |     |    |
+// | 4  |  5  | 6  |
+// |    |     |    |
+// -----+-----+-----
+// ad_ct  mid  de_ct
+// 	    Player2: Left Handed, {{PLAYER2_NAME}}
+//       *****
+
+enum{f_ad_ct, f_de_ct, n_ad_ct, n_de_ct}; //serve position: ad court or deuce court
+enum{player1, player2, na};
+#define end_score {{END_SCORE}};
+
+var turn = na; //serve turn;
+var fscore = 0;
+var nscore = 0;
+var won = na;
+var ball = 9;
+
+TieBreakGame = WhoServe1st; (Player1Serve [] Player2Serve);
+
+WhoServe1st = []i:{f_de_ct,n_de_ct}@ TossCoin{turn = i} -> Skip;
+Player1Serve = [won == na && turn == f_de_ct ]FedReady_DeCt -> De_Ply1Serve [] [won == na && turn == f_ad_ct] FedReady_AdCt -> Ad_Ply1Serve;
+
+De_Ply1Serve = pcase {
+			{{P1_SERVE_DE__ServeT_in}}: ServeT_in{ball= 5} -> Ply2_ForeHandR
+			{{P1_SERVE_DE__ServeWide_in}}: ServeWide_in{ball =6} -> Ply2_BackHandR
+			{{P1_SERVE_DE__ServeBody_in}}: ServeBody_in{ball=6} -> (Ply2_BackHandR [] Ply2_ForeHandR)
+			{{P1_SERVE_DE__Serve_err}}: Serve_err{ball=9} -> De_Ply1Serve_2nd};
+
+De_Ply1Serve_2nd = pcase {                 //1st serve is out
+			{{P1_SERVE_DE2__ServeT_in}}: ServeT_in{ball= 5} -> Ply2_ForeHandR
+			{{P1_SERVE_DE2__ServeWide_in}}: ServeWide_in{ball =6} -> Ply2_BackHandR
+			{{P1_SERVE_DE2__ServeBody_in}}: ServeBody_in{ball=6} -> (Ply2_BackHandR [] Ply2_ForeHandR)
+			{{P1_SERVE_DE2__Serve_err}}: Serve_err{ball=9} -> Fdoublefault{nscore++; if (nscore == end_score) {won = player2}
+      		                                                        else { turn = (turn+1)%4} }-> NextPt
+     		 };
+
+Ad_Ply1Serve = pcase {
+			{{P1_SERVE_AD__ServeT_in}}: ServeT_in{ball= 5} -> Ply2_BackHandR
+			{{P1_SERVE_AD__ServeWide_in}}: ServeWide_in{ball =4} -> Ply2_ForeHandR
+			{{P1_SERVE_AD__ServeBody_in}}: ServeBody_in{ball=4} -> (Ply2_BackHandR [] Ply2_ForeHandR)
+			{{P1_SERVE_AD__Serve_err}}: Serve_err{ball=9} -> Ad_Ply1Serve_2nd};
+
+Ad_Ply1Serve_2nd = pcase {                 //1st serve is out
+			{{P1_SERVE_AD2__ServeT_in}}: ServeT_in{ball= 5} -> Ply2_BackHandR
+			{{P1_SERVE_AD2__ServeWide_in}}: ServeWide_in{ball =4} -> Ply2_ForeHandR
+			{{P1_SERVE_AD2__ServeBody_in}}: ServeBody_in{ball=4} -> (Ply2_BackHandR [] Ply2_ForeHandR)
+			{{P1_SERVE_AD2__Serve_err}}: Serve_err{ball=9} -> Fdoublefault{nscore++; if (nscore == end_score) {won = player2}
+      		                                                        else { turn = (turn+1)%4} }-> NextPt
+     		 };
+
+NextPt = Player1Serve [] Player2Serve [] ([won != na] GameOver -> Skip);
+
+// deuce stroke is when player2 hit position is 6
+Ply2_de_stroke = pcase { // if already
+			{{P2_STROKE_DE__BH_Crosscourt}}: BH_Crosscourt { ball = 1;} -> Ply1_de_stroke
+			{{P2_STROKE_DE__BH_Downline}}: BH_Downline { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_DE__BH_DownMid}}: BH_DownMid { ball = 2} -> Ply1_mid_stroke
+			{{P2_STROKE_DE__FH_InsideIn}}: FH_InsideIn {ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_DE__FH_InsideOut}}: FH_InsideOut { ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_DE__FH_DownMid}}: FH_DownMid { ball = 2} -> Ply1_mid_stroke
+			{{P2_STROKE_DE__Error}}: Error { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+// mid stroke is when player2 hit position is 5
+Ply2_mid_stroke = noMove -> pcase{
+			{{P2_STROKE_MID__FH_InsideOut}}: FH_InsideOut{ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_MID__FH_Crosscourt}}: FH_Crosscourt { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_MID__FH_DownMid}}: FH_DownMid { ball = 2 } -> Ply1_mid_stroke
+			{{P2_STROKE_MID__BH_InsideOut}}: BH_InsideOut { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_MID__BH_DownMid}}: BH_DownMid { ball = 2} -> Ply1_mid_stroke
+			{{P2_STROKE_MID__BH_Crosscourt}}: BH_Crosscourt { ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_MID__Error}}: Error { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+
+// ad stroke is when player 2 hit position is 4
+Ply2_ad_stroke = pcase{
+			{{P2_STROKE_AD__FH_Crosscourt}}: FH_Crosscourt { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_AD__FH_Downline}}: FH_Downline { ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_AD__FH_DownMid}}: FH_DownMid { ball = 2 } -> Ply1_mid_stroke
+			{{P2_STROKE_AD__BH_InsideOut}}: BH_InsideOut { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_AD__BH_InsideIn}}: BH_InsideIn { ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_AD__BH_DownMid}}: BH_DownMid { ball = 2} -> Ply1_mid_stroke
+			{{P2_STROKE_AD__Error}}: Error { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+
+Player2Serve = [won == na && turn == n_de_ct]NadReady_DeCt -> De_Ply2Serve [] [ won == na && turn == n_ad_ct] NadReady_AdCt -> Ad_Ply2Serve;
+
+De_Ply2Serve = pcase {
+			{{P2_SERVE_DE__ServeT_in}} : ServeT_in{ball= 2} -> Ply1_ForeHandR
+			{{P2_SERVE_DE__ServeWide_in}} : ServeWide_in{ball =1} -> Ply1_BackHandR
+			{{P2_SERVE_DE__ServeBody_in}}: ServeBody_in{ball=1} -> (Ply1_ForeHandR [] Ply1_BackHandR)
+			{{P2_SERVE_DE__Serve_err}}: Serve_err{ball=9} -> De_Ply2Serve_2nd};
+
+De_Ply2Serve_2nd = pcase {                 //1st serve is out
+			{{P2_SERVE_DE2__ServeT_in}} : ServeT_in{ball= 2} -> Ply1_ForeHandR
+			{{P2_SERVE_DE2__ServeWide_in}} : ServeWide_in{ball =1} -> Ply1_BackHandR
+			{{P2_SERVE_DE2__ServeBody_in}}: ServeBody_in{ball=1} -> (Ply1_ForeHandR [] Ply1_BackHandR)
+			{{P2_SERVE_DE2__Serve_err}} : Serve_err{ball=9} -> Ndoublefault{fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+     		 };
+
+Ad_Ply2Serve = pcase {
+			{{P2_SERVE_AD__ServeT_in}}: ServeT_in{ball= 2} -> Ply1_BackHandR
+			{{P2_SERVE_AD__ServeWide_in}} : ServeWide_in{ball =3} -> Ply1_ForeHandR
+			{{P2_SERVE_AD__ServeBody_in}}: ServeBody_in{ball=3} -> (Ply1_ForeHandR [] Ply1_BackHandR)
+			{{P2_SERVE_AD__Serve_err}}: Serve_err{ball=9} -> Ad_Ply2Serve_2nd};
+
+Ad_Ply2Serve_2nd = pcase {                 //1st serve is out
+			{{P2_SERVE_AD2__ServeT_in}}: ServeT_in{ball= 2} -> Ply1_BackHandR
+			{{P2_SERVE_AD2__ServeWide_in}} : ServeWide_in{ball =3} -> Ply1_ForeHandR
+			{{P2_SERVE_AD2__ServeBody_in}}: ServeBody_in{ball=3} -> (Ply1_ForeHandR [] Ply1_BackHandR)
+			{{P2_SERVE_AD2__Serve_err}}: Serve_err{ball=9} -> Ndoublefault{fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+     		 };
+
+// deuce stroke is when player1 hit position is 1
+Ply1_de_stroke = pcase{
+			{{P1_STROKE_DE__BH_Crosscourt}}: BH_Crosscourt { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_DE__BH_Downline}}: BH_Downline { ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_DE__BH_DownMid}}: BH_DownMid { ball = 5} -> Ply2_mid_stroke
+			{{P1_STROKE_DE__FH_InsideIn}}: FH_InsideIn {ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_DE__FH_InsideOut}}: FH_InsideOut { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_DE__FH_DownMid}}: FH_DownMid { ball = 5} -> Ply2_mid_stroke
+			{{P1_STROKE_DE__Error}}: Error { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+// mid stroke is when player1 hit position is 2
+Ply1_mid_stroke = pcase{
+			{{P1_STROKE_MID__BH_InsideOut}}: BH_InsideOut{ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_MID__BH_Crosscourt}}: BH_Crosscourt { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_MID__BH_DownMid}}: BH_DownMid { ball = 5 } -> Ply2_mid_stroke
+			{{P1_STROKE_MID__FH_InsideOut}}: FH_InsideOut { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_MID__FH_DownMid}}: FH_DownMid { ball = 5} -> Ply2_mid_stroke
+			{{P1_STROKE_MID__FH_Crosscourt}}: FH_Crosscourt { ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_MID__Error}}: Error { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+// ad stroke is when player1 hit position is 3
+Ply1_ad_stroke = pcase{
+			{{P1_STROKE_AD__FH_Crosscourt}}: FH_Crosscourt { ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_AD__FH_Downline}}: FH_Downline { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_AD__FH_DownMid}}: FH_DownMid { ball = 5 } -> Ply2_mid_stroke
+			{{P1_STROKE_AD__BH_InsideOut}}: BH_InsideOut { ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_AD__BH_InsideIn}}: BH_InsideIn { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_AD__BH_DownMid}}: BH_DownMid { ball = 5} -> Ply2_mid_stroke
+			{{P1_STROKE_AD__Error}}: Error { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+Ply2_BackHandR = ifa (turn == f_de_ct) {    // Player2 backhand return to Player1 serve from the deuce court side
+		  pcase {
+			{{P2_RET_BH_DE__BH_CrossCourt_DE}}: BH_CrossCourt_DE {ball = 1} -> Ply1_de_stroke
+			{{P2_RET_BH_DE__BH_DownLine}}: BH_DownLine { ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_BH_DE__BH_DownMid_DE}}: BH_DownMid_DE { ball = 2} -> Ply1_mid_stroke
+			{{P2_RET_BH_DE__BH_Error_DE}}: BH_Error_DE { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }}
+      		 else {
+      		pcase {
+			{{P2_RET_BH_AD__BH_InsideIn}}: BH_InsideIn {ball = 1} -> Ply1_de_stroke
+			{{P2_RET_BH_AD__BH_CrossCourt_AD}}: BH_CrossCourt_AD {ball = 1} -> Ply1_de_stroke
+			{{P2_RET_BH_AD__BH_InsideOut}}: BH_InsideOut { ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_BH_AD__BH_DownMid_AD}}: BH_DownMid_AD { ball = 2} -> Ply1_mid_stroke
+			{{P2_RET_BH_AD__BH_Error_AD}}: BH_Error_AD { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }};
+
+Ply2_ForeHandR = ifa (turn == f_de_ct) {    // Player2 forehand return to Player1 serve from the deuce court side
+			pcase {
+			{{P2_RET_FH_DE__FH_InsideOut}}: FH_InsideOut { ball = 1} -> Ply1_de_stroke
+			{{P2_RET_FH_DE__FH_CrossCourt_DE}}: FH_CrossCourt_DE { ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_FH_DE__FH_InsideIn}}: FH_InsideIn {ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_FH_DE__FH_DownMid_DE}}: FH_DownMid_DE { ball = 2} -> Ply1_mid_stroke
+			{{P2_RET_FH_DE__FH_Error_DE}}: FH_Error_DE { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }}
+      		 else {
+      		pcase {
+			{{P2_RET_FH_AD__FH_CrossCourt_AD}}: FH_CrossCourt_AD { ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_FH_AD__FH_DownLine}}: FH_DownLine { ball = 1} -> Ply1_de_stroke
+			{{P2_RET_FH_AD__FH_DownMid_AD}}: FH_DownMid_AD { ball = 2} -> Ply1_mid_stroke
+			{{P2_RET_FH_AD__FH_Error_AD}}: FH_Error_AD { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }};
+
+Ply1_ForeHandR = ifa (turn == n_de_ct) {    // Player2 backhand return to Player1 serve from the deuce court side
+		 pcase {
+			{{P1_RET_FH_DE__FH_CrossCourt_DE}}: FH_CrossCourt_DE {ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_FH_DE__FH_InsideIn}}: FH_InsideIn {ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_FH_DE__FH_InsideOut}}: FH_InsideOut { ball = 6} -> Ply2_de_stroke
+			{{P1_RET_FH_DE__FH_DownMid_DE}}: FH_DownMid_DE { ball = 5} -> Ply2_mid_stroke
+			{{P1_RET_FH_DE__FH_Error_DE}}: FH_Error_DE { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }}
+      		 else {
+      		pcase {
+			{{P1_RET_FH_AD__FH_CrossCourt_AD}}: FH_CrossCourt_AD { ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_FH_AD__FH_DownLine}}: FH_DownLine { ball = 6} -> Ply2_de_stroke
+			{{P1_RET_FH_AD__FH_DownMid_AD}}: FH_DownMid_AD { ball = 5 } -> Ply2_mid_stroke
+			{{P1_RET_FH_AD__FH_Error_AD}}: FH_Error_AD{ball=9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }};
+
+Ply1_BackHandR = ifa (turn == n_de_ct) {    // Player2 forehand return to Player1 serve from the deuce court side
+		 pcase {
+			{{P1_RET_BH_DE__BH_CrossCourt_DE}}: BH_CrossCourt_DE { ball = 6;} -> Ply2_de_stroke
+			{{P1_RET_BH_DE__BH_DownLine}}: BH_DownLine { ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_BH_DE__BH_DownMid_DE}}: BH_DownMid_DE { ball = 5} -> Ply2_mid_stroke
+			{{P1_RET_BH_DE__BH_Error_DE}}: BH_Error_DE { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }}
+      		 else {
+      		pcase {
+			{{P1_RET_BH_AD__BH_InsideOut}}: BH_InsideOut { ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_BH_AD__BH_CrossCourt_AD}}: BH_CrossCourt_AD {ball = 6} -> Ply2_de_stroke
+			{{P1_RET_BH_AD__BH_InsideIn}}: BH_InsideIn { ball = 6} -> Ply2_de_stroke
+			{{P1_RET_BH_AD__BH_DownMid_AD}}: BH_DownMid_AD { ball = 5} -> Ply2_mid_stroke
+			{{P1_RET_BH_AD__BH_Error_AD}}: BH_Error_AD { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }};
+
+
+#define player1Win won == player1;
+#assert TieBreakGame reaches player1Win with prob;
+
+%%END:LL
+%%BEGIN:RR
+// {{MATCH_NAME}}
+//       *****
+// 	    Player1: Right Handed, {{PLAYER1_NAME}}
+// de_ct  mid  ad_ct
+// -----+-----+-----
+// |    |     |    |
+// | 1  |  2  | 3  |
+// |    |     |    |
+// |===============|
+// |    |     |    |
+// | 4  |  5  | 6  |
+// |    |     |    |
+// -----+-----+-----
+// ad_ct  mid  de_ct
+// 	    Player2: Right Handed, {{PLAYER2_NAME}}
+//       *****
+
+enum{f_ad_ct, f_de_ct, n_ad_ct, n_de_ct}; //serve position: ad court or deuce court
+enum{player1, player2, na};
+#define end_score {{END_SCORE}};
+
+var turn = na; //serve turn;
+var fscore = 0;
+var nscore = 0;
+var won = na;
+var ball = 9;
+
+TieBreakGame = WhoServe1st; (Player1Serve [] Player2Serve);
+
+WhoServe1st = []i:{f_de_ct,n_de_ct}@ TossCoin{turn = i} -> Skip;
+Player1Serve = [won == na && turn == f_de_ct ]FedReady_DeCt -> De_Ply1Serve [] [won == na && turn == f_ad_ct] FedReady_AdCt -> Ad_Ply1Serve;
+
+De_Ply1Serve = pcase {
+			{{P1_SERVE_DE__ServeT_in}}: ServeT_in{ball= 5} -> Ply2_BackHandR
+			{{P1_SERVE_DE__ServeWide_in}}: ServeWide_in{ball =6} -> Ply2_ForeHandR
+			{{P1_SERVE_DE__ServeBody_in}}: ServeBody_in{ball=6} -> (Ply2_BackHandR [] Ply2_ForeHandR)
+			{{P1_SERVE_DE__Serve_err}}: Serve_err{ball=9} -> De_Ply1Serve_2nd};
+
+De_Ply1Serve_2nd = pcase {                 //1st serve is out
+			{{P1_SERVE_DE2__ServeT_in}}: ServeT_in{ball= 5} -> Ply2_BackHandR
+			{{P1_SERVE_DE2__ServeWide_in}}: ServeWide_in{ball =6} -> Ply2_ForeHandR
+			{{P1_SERVE_DE2__ServeBody_in}}: ServeBody_in{ball=6} -> (Ply2_BackHandR [] Ply2_ForeHandR)
+			{{P1_SERVE_DE2__Serve_err}}: Serve_err{ball=9} -> Fdoublefault{nscore++; if (nscore == end_score) {won = player2}
+      		                                                        else { turn = (turn+1)%4} }-> NextPt
+     		 };
+
+Ad_Ply1Serve = pcase {
+			{{P1_SERVE_AD__ServeT_in}}: ServeT_in{ball= 5} -> Ply2_ForeHandR
+			{{P1_SERVE_AD__ServeWide_in}}: ServeWide_in{ball =4} -> Ply2_BackHandR
+			{{P1_SERVE_AD__ServeBody_in}}: ServeBody_in{ball=4} -> (Ply2_BackHandR [] Ply2_ForeHandR)
+			{{P1_SERVE_AD__Serve_err}}: Serve_err{ball=9} -> Ad_Ply1Serve_2nd};
+
+Ad_Ply1Serve_2nd = pcase {                 //1st serve is out
+			{{P1_SERVE_AD2__ServeT_in}}: ServeT_in{ball= 5} -> Ply2_ForeHandR
+			{{P1_SERVE_AD2__ServeWide_in}}: ServeWide_in{ball =4} -> Ply2_BackHandR
+			{{P1_SERVE_AD2__ServeBody_in}}: ServeBody_in{ball=4} -> (Ply2_BackHandR [] Ply2_ForeHandR)
+			{{P1_SERVE_AD2__Serve_err}}: Serve_err{ball=9} -> Fdoublefault{nscore++; if (nscore == end_score) {won = player2}
+      		                                                        else { turn = (turn+1)%4} }-> NextPt
+     		 };
+
+NextPt = Player1Serve [] Player2Serve [] ([won != na] GameOver -> Skip);
+
+// deuce stroke is when player2 hit position is 6
+Ply2_de_stroke = pcase { // if already
+			{{P2_STROKE_DE__FH_Crosscourt}}: FH_Crosscourt { ball = 1;} -> Ply1_de_stroke
+			{{P2_STROKE_DE__FH_Downline}}: FH_Downline { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_DE__FH_DownMid}}: FH_DownMid { ball = 2} -> Ply1_mid_stroke
+			{{P2_STROKE_DE__BH_InsideIn}}: BH_InsideIn {ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_DE__BH_InsideOut}}: BH_InsideOut { ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_DE__BH_DownMid}}: BH_DownMid { ball = 2} -> Ply1_mid_stroke
+			{{P2_STROKE_DE__Error}}: Error { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+// mid stroke is when player2 hit position is 5
+Ply2_mid_stroke = noMove -> pcase{
+			{{P2_STROKE_MID__FH_Crosscourt}}: FH_Crosscourt{ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_MID__FH_InsideOut}}: FH_InsideOut { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_MID__FH_DownMid}}: FH_DownMid { ball = 2 } -> Ply1_mid_stroke
+			{{P2_STROKE_MID__BH_Crosscourt}}: BH_Crosscourt { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_MID__BH_DownMid}}: BH_DownMid { ball = 2} -> Ply1_mid_stroke
+			{{P2_STROKE_MID__BH_InsideOut}}: BH_InsideOut { ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_MID__Error}}: Error { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+
+// ad stroke is when player 2 hit position is 4
+Ply2_ad_stroke = pcase{
+			{{P2_STROKE_AD__BH_Crosscourt}}: BH_Crosscourt { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_AD__BH_Downline}}: BH_Downline { ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_AD__BH_DownMid}}: BH_DownMid { ball = 2 } -> Ply1_mid_stroke
+			{{P2_STROKE_AD__FH_InsideOut}}: FH_InsideOut { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_AD__FH_InsideIn}}: FH_InsideIn { ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_AD__FH_DownMid}}: FH_DownMid { ball = 2} -> Ply1_mid_stroke
+			{{P2_STROKE_AD__Error}}: Error { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+
+Player2Serve = [won == na && turn == n_de_ct]NadReady_DeCt -> De_Ply2Serve [] [ won == na && turn == n_ad_ct] NadReady_AdCt -> Ad_Ply2Serve;
+
+De_Ply2Serve = pcase {
+			{{P2_SERVE_DE__ServeT_in}} : ServeT_in{ball= 2} -> Ply1_BackHandR
+			{{P2_SERVE_DE__ServeWide_in}} : ServeWide_in{ball =1} -> Ply1_ForeHandR
+			{{P2_SERVE_DE__ServeBody_in}}: ServeBody_in{ball=1} -> (Ply1_ForeHandR [] Ply1_BackHandR)
+			{{P2_SERVE_DE__Serve_err}}: Serve_err{ball=9} -> De_Ply2Serve_2nd};
+
+De_Ply2Serve_2nd = pcase {                 //1st serve is out
+			{{P2_SERVE_DE2__ServeT_in}} : ServeT_in{ball= 2} -> Ply1_BackHandR
+			{{P2_SERVE_DE2__ServeWide_in}} : ServeWide_in{ball =1} -> Ply1_ForeHandR
+			{{P2_SERVE_DE2__ServeBody_in}}: ServeBody_in{ball=1} -> (Ply1_ForeHandR [] Ply1_BackHandR)
+			{{P2_SERVE_DE2__Serve_err}} : Serve_err{ball=9} -> Ndoublefault{fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+     		 };
+
+Ad_Ply2Serve = pcase {
+			{{P2_SERVE_AD__ServeT_in}}: ServeT_in{ball= 2} -> Ply1_ForeHandR
+			{{P2_SERVE_AD__ServeWide_in}} : ServeWide_in{ball =3} -> Ply1_BackHandR
+			{{P2_SERVE_AD__ServeBody_in}}: ServeBody_in{ball=3} -> (Ply1_ForeHandR [] Ply1_BackHandR)
+			{{P2_SERVE_AD__Serve_err}}: Serve_err{ball=9} -> Ad_Ply2Serve_2nd};
+
+Ad_Ply2Serve_2nd = pcase {                 //1st serve is out
+			{{P2_SERVE_AD2__ServeT_in}}: ServeT_in{ball= 2} -> Ply1_ForeHandR
+			{{P2_SERVE_AD2__ServeWide_in}} : ServeWide_in{ball =3} -> Ply1_BackHandR
+			{{P2_SERVE_AD2__ServeBody_in}}: ServeBody_in{ball=3} -> (Ply1_ForeHandR [] Ply1_BackHandR)
+			{{P2_SERVE_AD2__Serve_err}}: Serve_err{ball=9} -> Ndoublefault{fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+     		 };
+
+// deuce stroke is when player1 hit position is 1
+Ply1_de_stroke = pcase{
+			{{P1_STROKE_DE__FH_Crosscourt}}: FH_Crosscourt { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_DE__FH_Downline}}: FH_Downline { ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_DE__FH_DownMid}}: FH_DownMid { ball = 5} -> Ply2_mid_stroke
+			{{P1_STROKE_DE__BH_InsideIn}}: BH_InsideIn {ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_DE__BH_InsideOut}}: BH_InsideOut { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_DE__BH_DownMid}}: BH_DownMid { ball = 5} -> Ply2_mid_stroke
+			{{P1_STROKE_DE__Error}}: Error { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+// mid stroke is when player1 hit position is 2
+Ply1_mid_stroke = pcase{
+			{{P1_STROKE_MID__FH_InsideOut}}: FH_InsideOut{ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_MID__FH_Crosscourt}}: FH_Crosscourt { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_MID__FH_DownMid}}: FH_DownMid { ball = 5 } -> Ply2_mid_stroke
+			{{P1_STROKE_MID__BH_InsideOut}}: BH_InsideOut { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_MID__BH_DownMid}}: BH_DownMid { ball = 5} -> Ply2_mid_stroke
+			{{P1_STROKE_MID__BH_Crosscourt}}: BH_Crosscourt { ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_MID__Error}}: Error { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+// ad stroke is when player1 hit position is 3
+Ply1_ad_stroke = pcase{
+			{{P1_STROKE_AD__BH_Crosscourt}}: BH_Crosscourt { ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_AD__BH_Downline}}: BH_Downline { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_AD__BH_DownMid}}: BH_DownMid { ball = 5 } -> Ply2_mid_stroke
+			{{P1_STROKE_AD__FH_InsideOut}}: FH_InsideOut { ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_AD__FH_InsideIn}}: FH_InsideIn { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_AD__FH_DownMid}}: FH_DownMid { ball = 5} -> Ply2_mid_stroke
+			{{P1_STROKE_AD__Error}}: Error { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+Ply2_ForeHandR = ifa (turn == f_de_ct) {    // Player2 backhand return to Player1 serve from the deuce court side
+		  pcase {
+			{{P2_RET_FH_DE__FH_CrossCourt_DE}}: FH_CrossCourt_DE {ball = 1} -> Ply1_de_stroke
+			{{P2_RET_FH_DE__FH_DownLine}}: FH_DownLine { ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_FH_DE__FH_DownMid_DE}}: FH_DownMid_DE { ball = 2} -> Ply1_mid_stroke
+			{{P2_RET_FH_DE__FH_Error_DE}}: FH_Error_DE { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }}
+      		 else {
+      		pcase {
+			{{P2_RET_FH_AD__FH_InsideIn}}: FH_InsideIn {ball = 1} -> Ply1_de_stroke
+			{{P2_RET_FH_AD__FH_CrossCourt_AD}}: FH_CrossCourt_AD {ball = 1} -> Ply1_de_stroke
+			{{P2_RET_FH_AD__FH_InsideOut}}: FH_InsideOut { ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_FH_AD__FH_DownMid_AD}}: FH_DownMid_AD { ball = 2} -> Ply1_mid_stroke
+			{{P2_RET_FH_AD__FH_Error_AD}}: FH_Error_AD { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }};
+
+Ply2_BackHandR = ifa (turn == f_de_ct) {    // Player2 forehand return to Player1 serve from the deuce court side
+			pcase {
+			{{P2_RET_BH_DE__BH_InsideOut}}: BH_InsideOut { ball = 1} -> Ply1_de_stroke
+			{{P2_RET_BH_DE__BH_CrossCourt_DE}}: BH_CrossCourt_DE { ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_BH_DE__BH_InsideIn}}: BH_InsideIn {ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_BH_DE__BH_DownMid_DE}}: BH_DownMid_DE { ball = 2} -> Ply1_mid_stroke
+			{{P2_RET_BH_DE__BH_Error_DE}}: BH_Error_DE { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }}
+      		 else {
+      		pcase {
+			{{P2_RET_BH_AD__BH_CrossCourt_AD}}: BH_CrossCourt_AD { ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_BH_AD__BH_DownLine}}: BH_DownLine { ball = 1} -> Ply1_de_stroke
+			{{P2_RET_BH_AD__BH_DownMid_AD}}: BH_DownMid_AD { ball = 2} -> Ply1_mid_stroke
+			{{P2_RET_BH_AD__BH_Error_AD}}: BH_Error_AD { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }};
+
+Ply1_BackHandR = ifa (turn == n_de_ct) {    // Player2 backhand return to Player1 serve from the deuce court side
+		 pcase {
+			{{P1_RET_BH_DE__BH_CrossCourt_DE}}: BH_CrossCourt_DE {ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_BH_DE__BH_InsideIn}}: BH_InsideIn {ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_BH_DE__BH_InsideOut}}: BH_InsideOut { ball = 6} -> Ply2_de_stroke
+			{{P1_RET_BH_DE__BH_DownMid_DE}}: BH_DownMid_DE { ball = 5} -> Ply2_mid_stroke
+			{{P1_RET_BH_DE__BH_Error_DE}}: BH_Error_DE { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }}
+      		 else {
+      		pcase {
+			{{P1_RET_BH_AD__BH_CrossCourt_AD}}: BH_CrossCourt_AD { ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_BH_AD__BH_DownLine}}: BH_DownLine { ball = 6} -> Ply2_de_stroke
+			{{P1_RET_BH_AD__BH_DownMid_AD}}: BH_DownMid_AD { ball = 5 } -> Ply2_mid_stroke
+			{{P1_RET_BH_AD__BH_Error_AD}}: BH_Error_AD{ball=9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }};
+
+Ply1_ForeHandR = ifa (turn == n_de_ct) {    // Player2 forehand return to Player1 serve from the deuce court side
+		 pcase {
+			{{P1_RET_FH_DE__FH_CrossCourt_DE}}: FH_CrossCourt_DE { ball = 6;} -> Ply2_de_stroke
+			{{P1_RET_FH_DE__FH_DownLine}}: FH_DownLine { ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_FH_DE__FH_DownMid_DE}}: FH_DownMid_DE { ball = 5} -> Ply2_mid_stroke
+			{{P1_RET_FH_DE__FH_Error_DE}}: FH_Error_DE { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }}
+      		 else {
+      		pcase {
+			{{P1_RET_FH_AD__FH_InsideOut}}: FH_InsideOut { ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_FH_AD__FH_CrossCourt_AD}}: FH_CrossCourt_AD {ball = 6} -> Ply2_de_stroke
+			{{P1_RET_FH_AD__FH_InsideIn}}: FH_InsideIn { ball = 6} -> Ply2_de_stroke
+			{{P1_RET_FH_AD__FH_DownMid_AD}}: FH_DownMid_AD { ball = 5} -> Ply2_mid_stroke
+			{{P1_RET_FH_AD__FH_Error_AD}}: FH_Error_AD { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }};
+
+
+#define player1Win won == player1;
+#assert TieBreakGame reaches player1Win with prob;
+
+%%END:RR
+
+%%BEGIN:LR
+// {{MATCH_NAME}}
+//       *****
+// 	    Player1: Left Handed, {{PLAYER1_NAME}}
+// de_ct  mid  ad_ct
+// -----+-----+-----
+// |    |     |    |
+// | 1  |  2  | 3  |
+// |    |     |    |
+// |===============|
+// |    |     |    |
+// | 4  |  5  | 6  |
+// |    |     |    |
+// -----+-----+-----
+// ad_ct  mid  de_ct
+// 	    Player2: Right Handed, {{PLAYER2_NAME}}
+//       *****
+
+enum{f_ad_ct, f_de_ct, n_ad_ct, n_de_ct}; //serve position: ad court or deuce court
+enum{player1, player2, na};
+#define end_score {{END_SCORE}};
+
+var turn = na; //serve turn;
+var fscore = 0;
+var nscore = 0;
+var won = na;
+var ball = 9;
+
+TieBreakGame = WhoServe1st; (Player1Serve [] Player2Serve);
+
+WhoServe1st = []i:{f_de_ct,n_de_ct}@ TossCoin{turn = i} -> Skip;
+Player1Serve = [won == na && turn == f_de_ct ]FedReady_DeCt -> De_Ply1Serve [] [won == na && turn == f_ad_ct] FedReady_AdCt -> Ad_Ply1Serve;
+
+De_Ply1Serve = pcase {
+			{{P1_SERVE_DE__ServeT_in}}: ServeT_in{ball= 5} -> Ply2_BackHandR
+			{{P1_SERVE_DE__ServeWide_in}}: ServeWide_in{ball =6} -> Ply2_ForeHandR
+			{{P1_SERVE_DE__ServeBody_in}}: ServeBody_in{ball=6} -> (Ply2_BackHandR [] Ply2_ForeHandR)
+			{{P1_SERVE_DE__Serve_err}}: Serve_err{ball=9} -> De_Ply1Serve_2nd};
+
+De_Ply1Serve_2nd = pcase {                 //1st serve is out
+			{{P1_SERVE_DE2__ServeT_in}}: ServeT_in{ball= 5} -> Ply2_BackHandR
+			{{P1_SERVE_DE2__ServeWide_in}}: ServeWide_in{ball =6} -> Ply2_ForeHandR
+			{{P1_SERVE_DE2__ServeBody_in}}: ServeBody_in{ball=6} -> (Ply2_BackHandR [] Ply2_ForeHandR)
+			{{P1_SERVE_DE2__Serve_err}}: Serve_err{ball=9} -> Fdoublefault{nscore++; if (nscore == end_score) {won = player2}
+      		                                                        else { turn = (turn+1)%4} }-> NextPt
+     		 };
+
+Ad_Ply1Serve = pcase {
+			{{P1_SERVE_AD__ServeT_in}}: ServeT_in{ball= 5} -> Ply2_ForeHandR
+			{{P1_SERVE_AD__ServeWide_in}}: ServeWide_in{ball =4} -> Ply2_BackHandR
+			{{P1_SERVE_AD__ServeBody_in}}: ServeBody_in{ball=4} -> (Ply2_BackHandR [] Ply2_ForeHandR)
+			{{P1_SERVE_AD__Serve_err}}: Serve_err{ball=9} -> Ad_Ply1Serve_2nd};
+
+Ad_Ply1Serve_2nd = pcase {                 //1st serve is out
+			{{P1_SERVE_AD2__ServeT_in}}: ServeT_in{ball= 5} -> Ply2_ForeHandR
+			{{P1_SERVE_AD2__ServeWide_in}}: ServeWide_in{ball =4} -> Ply2_BackHandR
+			{{P1_SERVE_AD2__ServeBody_in}}: ServeBody_in{ball=4} -> (Ply2_BackHandR [] Ply2_ForeHandR)
+			{{P1_SERVE_AD2__Serve_err}}: Serve_err{ball=9} -> Fdoublefault{nscore++; if (nscore == end_score) {won = player2}
+      		                                                        else { turn = (turn+1)%4} }-> NextPt
+     		 };
+
+NextPt = Player1Serve [] Player2Serve [] ([won != na] GameOver -> Skip);
+
+// deuce stroke is when player2 hit position is 6
+Ply2_de_stroke = pcase { // if already
+			{{P2_STROKE_DE__FH_Crosscourt}}: FH_Crosscourt { ball = 1;} -> Ply1_de_stroke
+			{{P2_STROKE_DE__FH_Downline}}: FH_Downline { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_DE__FH_DownMid}}: FH_DownMid { ball = 2} -> Ply1_mid_stroke
+			{{P2_STROKE_DE__BH_InsideIn}}: BH_InsideIn {ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_DE__BH_InsideOut}}: BH_InsideOut { ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_DE__BH_DownMid}}: BH_DownMid { ball = 2} -> Ply1_mid_stroke
+			{{P2_STROKE_DE__Error}}: Error { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+// mid stroke is when player2 hit position is 5
+Ply2_mid_stroke = noMove -> pcase{
+			{{P2_STROKE_MID__FH_Crosscourt}}: FH_Crosscourt{ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_MID__FH_InsideOut}}: FH_InsideOut { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_MID__FH_DownMid}}: FH_DownMid { ball = 2 } -> Ply1_mid_stroke
+			{{P2_STROKE_MID__BH_Crosscourt}}: BH_Crosscourt { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_MID__BH_DownMid}}: BH_DownMid { ball = 2} -> Ply1_mid_stroke
+			{{P2_STROKE_MID__BH_InsideOut}}: BH_InsideOut { ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_MID__Error}}: Error { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+
+// ad stroke is when player 2 hit position is 4
+Ply2_ad_stroke = pcase{
+			{{P2_STROKE_AD__BH_Crosscourt}}: BH_Crosscourt { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_AD__BH_Downline}}: BH_Downline { ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_AD__BH_DownMid}}: BH_DownMid { ball = 2 } -> Ply1_mid_stroke
+			{{P2_STROKE_AD__FH_InsideOut}}: FH_InsideOut { ball = 3} -> Ply1_ad_stroke
+			{{P2_STROKE_AD__FH_InsideIn}}: FH_InsideIn { ball = 1} -> Ply1_de_stroke
+			{{P2_STROKE_AD__FH_DownMid}}: FH_DownMid { ball = 2} -> Ply1_mid_stroke
+			{{P2_STROKE_AD__Error}}: Error { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+
+Player2Serve = [won == na && turn == n_de_ct]NadReady_DeCt -> De_Ply2Serve [] [ won == na && turn == n_ad_ct] NadReady_AdCt -> Ad_Ply2Serve;
+
+De_Ply2Serve = pcase {
+			{{P2_SERVE_DE__ServeT_in}} : ServeT_in{ball= 2} -> Ply1_ForeHandR
+			{{P2_SERVE_DE__ServeWide_in}} : ServeWide_in{ball =1} -> Ply1_BackHandR
+			{{P2_SERVE_DE__ServeBody_in}}: ServeBody_in{ball=1} -> (Ply1_ForeHandR [] Ply1_BackHandR)
+			{{P2_SERVE_DE__Serve_err}}: Serve_err{ball=9} -> De_Ply2Serve_2nd};
+
+De_Ply2Serve_2nd = pcase {                 //1st serve is out
+			{{P2_SERVE_DE2__ServeT_in}} : ServeT_in{ball= 2} -> Ply1_ForeHandR
+			{{P2_SERVE_DE2__ServeWide_in}} : ServeWide_in{ball =1} -> Ply1_BackHandR
+			{{P2_SERVE_DE2__ServeBody_in}}: ServeBody_in{ball=1} -> (Ply1_ForeHandR [] Ply1_BackHandR)
+			{{P2_SERVE_DE2__Serve_err}} : Serve_err{ball=9} -> Ndoublefault{fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+     		 };
+
+Ad_Ply2Serve = pcase {
+			{{P2_SERVE_AD__ServeT_in}}: ServeT_in{ball= 2} -> Ply1_BackHandR
+			{{P2_SERVE_AD__ServeWide_in}} : ServeWide_in{ball =3} -> Ply1_ForeHandR
+			{{P2_SERVE_AD__ServeBody_in}}: ServeBody_in{ball=3} -> (Ply1_ForeHandR [] Ply1_BackHandR)
+			{{P2_SERVE_AD__Serve_err}}: Serve_err{ball=9} -> Ad_Ply2Serve_2nd};
+
+Ad_Ply2Serve_2nd = pcase {                 //1st serve is out
+			{{P2_SERVE_AD2__ServeT_in}}: ServeT_in{ball= 2} -> Ply1_BackHandR
+			{{P2_SERVE_AD2__ServeWide_in}} : ServeWide_in{ball =3} -> Ply1_ForeHandR
+			{{P2_SERVE_AD2__ServeBody_in}}: ServeBody_in{ball=3} -> (Ply1_ForeHandR [] Ply1_BackHandR)
+			{{P2_SERVE_AD2__Serve_err}}: Serve_err{ball=9} -> Ndoublefault{fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+     		 };
+
+// deuce stroke is when player1 hit position is 1
+Ply1_de_stroke = pcase{
+			{{P1_STROKE_DE__BH_Crosscourt}}: BH_Crosscourt { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_DE__BH_Downline}}: BH_Downline { ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_DE__BH_DownMid}}: BH_DownMid { ball = 5} -> Ply2_mid_stroke
+			{{P1_STROKE_DE__FH_InsideIn}}: FH_InsideIn {ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_DE__FH_InsideOut}}: FH_InsideOut { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_DE__FH_DownMid}}: FH_DownMid { ball = 5} -> Ply2_mid_stroke
+			{{P1_STROKE_DE__Error}}: Error { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+// mid stroke is when player1 hit position is 2
+Ply1_mid_stroke = pcase{
+			{{P1_STROKE_MID__BH_InsideOut}}: BH_InsideOut{ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_MID__BH_Crosscourt}}: BH_Crosscourt { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_MID__BH_DownMid}}: BH_DownMid { ball = 5 } -> Ply2_mid_stroke
+			{{P1_STROKE_MID__FH_InsideOut}}: FH_InsideOut { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_MID__FH_DownMid}}: FH_DownMid { ball = 5} -> Ply2_mid_stroke
+			{{P1_STROKE_MID__FH_Crosscourt}}: FH_Crosscourt { ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_MID__Error}}: Error { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+// ad stroke is when player1 hit position is 3
+Ply1_ad_stroke = pcase{
+			{{P1_STROKE_AD__FH_Crosscourt}}: FH_Crosscourt { ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_AD__FH_Downline}}: FH_Downline { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_AD__FH_DownMid}}: FH_DownMid { ball = 5 } -> Ply2_mid_stroke
+			{{P1_STROKE_AD__BH_InsideOut}}: BH_InsideOut { ball = 4} -> Ply2_ad_stroke
+			{{P1_STROKE_AD__BH_InsideIn}}: BH_InsideIn { ball = 6} -> Ply2_de_stroke
+			{{P1_STROKE_AD__BH_DownMid}}: BH_DownMid { ball = 5} -> Ply2_mid_stroke
+			{{P1_STROKE_AD__Error}}: Error { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+	};
+
+Ply2_BackHandR = ifa (turn == f_de_ct) {    // Player2 forehand return to Player1 serve from the deuce court side
+			pcase {
+			{{P2_RET_BH_DE__BH_InsideOut}}: BH_InsideOut { ball = 1} -> Ply1_de_stroke
+			{{P2_RET_BH_DE__BH_CrossCourt_DE}}: BH_CrossCourt_DE { ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_BH_DE__BH_InsideIn}}: BH_InsideIn {ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_BH_DE__BH_DownMid_DE}}: BH_DownMid_DE { ball = 2} -> Ply1_mid_stroke
+			{{P2_RET_BH_DE__BH_Error_DE}}: BH_Error_DE { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }}
+      		 else {
+      		pcase {
+			{{P2_RET_BH_AD__BH_CrossCourt_AD}}: BH_CrossCourt_AD { ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_BH_AD__BH_DownLine}}: BH_DownLine { ball = 1} -> Ply1_de_stroke
+			{{P2_RET_BH_AD__BH_DownMid_AD}}: BH_DownMid_AD { ball = 2} -> Ply1_mid_stroke
+			{{P2_RET_BH_AD__BH_Error_AD}}: BH_Error_AD { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }};
+
+Ply2_ForeHandR = ifa (turn == f_de_ct) {    // Player2 backhand return to Player1 serve from the deuce court side
+		  pcase {
+			{{P2_RET_FH_DE__FH_CrossCourt_DE}}: FH_CrossCourt_DE {ball = 1} -> Ply1_de_stroke
+			{{P2_RET_FH_DE__FH_DownLine}}: FH_DownLine { ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_FH_DE__FH_DownMid_DE}}: FH_DownMid_DE { ball = 2} -> Ply1_mid_stroke
+			{{P2_RET_FH_DE__FH_Error_DE}}: FH_Error_DE { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }}
+      		 else {
+      		pcase {
+			{{P2_RET_FH_AD__FH_InsideIn}}: FH_InsideIn {ball = 1} -> Ply1_de_stroke
+			{{P2_RET_FH_AD__FH_CrossCourt_AD}}: FH_CrossCourt_AD {ball = 1} -> Ply1_de_stroke
+			{{P2_RET_FH_AD__FH_InsideOut}}: FH_InsideOut { ball = 3} -> Ply1_ad_stroke
+			{{P2_RET_FH_AD__FH_DownMid_AD}}: FH_DownMid_AD { ball = 2} -> Ply1_mid_stroke
+			{{P2_RET_FH_AD__FH_Error_AD}}: FH_Error_AD { ball = 9} -> {fscore++; if (fscore == end_score) {won = player1}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }};
+
+Ply1_ForeHandR = ifa (turn == n_de_ct) {    // Player2 backhand return to Player1 serve from the deuce court side
+		 pcase {
+			{{P1_RET_FH_DE__FH_CrossCourt_DE}}: FH_CrossCourt_DE {ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_FH_DE__FH_InsideIn}}: FH_InsideIn {ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_FH_DE__FH_InsideOut}}: FH_InsideOut { ball = 6} -> Ply2_de_stroke
+			{{P1_RET_FH_DE__FH_DownMid_DE}}: FH_DownMid_DE { ball = 5} -> Ply2_mid_stroke
+			{{P1_RET_FH_DE__FH_Error_DE}}: FH_Error_DE { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }}
+      		 else {
+      		pcase {
+			{{P1_RET_FH_AD__FH_CrossCourt_AD}}: FH_CrossCourt_AD { ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_FH_AD__FH_DownLine}}: FH_DownLine { ball = 6} -> Ply2_de_stroke
+			{{P1_RET_FH_AD__FH_DownMid_AD}}: FH_DownMid_AD { ball = 5 } -> Ply2_mid_stroke
+			{{P1_RET_FH_AD__FH_Error_AD}}: FH_Error_AD{ball=9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }};
+
+Ply1_BackHandR = ifa (turn == n_de_ct) {    // Player2 forehand return to Player1 serve from the deuce court side
+		 pcase {
+			{{P1_RET_BH_DE__BH_CrossCourt_DE}}: BH_CrossCourt_DE { ball = 6;} -> Ply2_de_stroke
+			{{P1_RET_BH_DE__BH_DownLine}}: BH_DownLine { ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_BH_DE__BH_DownMid_DE}}: BH_DownMid_DE { ball = 5} -> Ply2_mid_stroke
+			{{P1_RET_BH_DE__BH_Error_DE}}: BH_Error_DE { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }}
+      		 else {
+      		pcase {
+			{{P1_RET_BH_AD__BH_InsideOut}}: BH_InsideOut { ball = 4} -> Ply2_ad_stroke
+			{{P1_RET_BH_AD__BH_CrossCourt_AD}}: BH_CrossCourt_AD {ball = 6} -> Ply2_de_stroke
+			{{P1_RET_BH_AD__BH_InsideIn}}: BH_InsideIn { ball = 6} -> Ply2_de_stroke
+			{{P1_RET_BH_AD__BH_DownMid_AD}}: BH_DownMid_AD { ball = 5} -> Ply2_mid_stroke
+			{{P1_RET_BH_AD__BH_Error_AD}}: BH_Error_AD { ball = 9} -> {nscore++; if (nscore == end_score) {won = player2}
+      		                                                     else { turn = (turn+1)%4} }-> NextPt
+      		 }};
+
+
+#define player1Win won == player1;
+#assert TieBreakGame reaches player1Win with prob;
+
+%%END:LR

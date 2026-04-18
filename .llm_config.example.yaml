@@ -1,0 +1,8 @@
+# Copy this file to .llm_config.yaml (ignored by git)
+# and fill real values.
+
+base_url: "https://your-llm-endpoint/v1"
+api_key: "your-token"
+model: "your-model"
+timeout_s: 60
+chat_path: "/chat/completions"
